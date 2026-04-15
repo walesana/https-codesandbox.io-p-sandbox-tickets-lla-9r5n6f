@@ -848,7 +848,7 @@ function InfoRow({ icon, label, value }) {
 function formatDateTime(value) {
   if (!value) return "-";
 
-  const date = new Date(String(value).replace(" ", "T"));
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
 
   return new Intl.DateTimeFormat("es-ES", {
@@ -863,15 +863,11 @@ function formatDateTime(value) {
 function isToday(value) {
   if (!value) return false;
 
-  const date = new Date(String(value).replace(" ", "T"));
-  if (Number.isNaN(date.getTime())) return false;
-
+  const date = new Date(value);
   const today = new Date();
 
   return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
+    date.toDateString() === today.toDateString()
   );
 }
 
