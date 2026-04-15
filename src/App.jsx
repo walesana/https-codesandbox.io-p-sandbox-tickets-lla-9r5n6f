@@ -1,10 +1,10 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
-const APPS_SCRIPT_URL = "PEGA_AQUI_TU_URL_DEL_WEB_APP";
-const STATUS_OPTIONS = ["Pendiente", "Abierto", "Recibido", "Cerrado"];
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbxM_R36Pj6g5kA7qJbLk_3Ze8AaeXJm3lTf9muKWNVI9WMRYCeSL30DYDNb8tinBQqEFw/exec";
+const STATUS_OPTIONS = ["Recibido", "Abierto", "Cerrado"];
 
 async function apiGetList() {
   const res = await fetch(`${APPS_SCRIPT_URL}?action=list`, {
@@ -35,11 +35,10 @@ async function apiPost(payload) {
 }
 
 function Badge({ estado }) {
-  const label = estado || "Pendiente";
+  const label = estado || "Recibido";
   const styles = {
-    Pendiente: "bg-amber-100 text-amber-800 border-amber-200",
-    Abierto: "bg-sky-100 text-sky-800 border-sky-200",
     Recibido: "bg-violet-100 text-violet-800 border-violet-200",
+    Abierto: "bg-sky-100 text-sky-800 border-sky-200",
     Cerrado: "bg-emerald-100 text-emerald-800 border-emerald-200",
   };
 
@@ -91,18 +90,11 @@ export default function App() {
       setError("");
       setSuccess("");
 
-      const payload = {
-        action: "update",
+      const result = await apiPost({
+        action: "updateStatus",
         id: ticket.id,
-        nombre: ticket.nombre || "",
-        descripcion: ticket.descripcion || "",
-        telefono: ticket.telefono || "",
-        email: ticket.email || "",
-        fecha: normalizeDateForInput(ticket.fecha),
         estado,
-      };
-
-      const result = await apiPost(payload);
+      });
 
       if (!result.success) {
         throw new Error(result.message || "No se pudo actualizar el estado");
@@ -112,7 +104,7 @@ export default function App() {
         prev.map((item) => (item.id === ticket.id ? { ...item, estado } : item))
       );
 
-      setSuccess(`Ticket actualizado a ${estado}`);
+      setSuccess(`Ticket ${ticket.id} actualizado a ${estado}`);
     } catch (err) {
       setError(err.message || "Error al actualizar estado");
     } finally {
@@ -127,12 +119,13 @@ export default function App() {
       const matchesSearch = !term
         ? true
         : [
-            ticket.nombre,
-            ticket.descripcion,
-            ticket.telefono,
-            ticket.email,
-            ticket.estado,
             ticket.id,
+            ticket.nombre,
+            ticket.correo,
+            ticket.departamento,
+            ticket.problema,
+            ticket.detalle,
+            ticket.estado,
           ]
             .filter(Boolean)
             .some((value) => String(value).toLowerCase().includes(term));
@@ -140,55 +133,64 @@ export default function App() {
       const matchesStatus =
         filterStatus === "Todos"
           ? true
-          : (ticket.estado || "Pendiente") === filterStatus;
+          : (ticket.estado || "Recibido") === filterStatus;
 
       return matchesSearch && matchesStatus;
     });
   }, [tickets, search, filterStatus]);
 
   const todayTickets = useMemo(() => {
-    return tickets.filter((ticket) => isToday(ticket.fecha));
+    return tickets.filter((ticket) => isToday(ticket.timestamp));
   }, [tickets]);
 
   const stats = useMemo(() => {
-    const total = tickets.length;
-    const hoy = todayTickets.length;
-    const abiertos = tickets.filter(
-      (t) => (t.estado || "Pendiente") === "Abierto"
-    ).length;
-    const recibidos = tickets.filter(
-      (t) => (t.estado || "Pendiente") === "Recibido"
-    ).length;
-    const cerrados = tickets.filter(
-      (t) => (t.estado || "Pendiente") === "Cerrado"
-    ).length;
-
-    return { total, hoy, abiertos, recibidos, cerrados };
+    return {
+      total: tickets.length,
+      hoy: todayTickets.length,
+      recibidos: tickets.filter((t) => (t.estado || "Recibido") === "Recibido")
+        .length,
+      abiertos: tickets.filter((t) => (t.estado || "Recibido") === "Abierto")
+        .length,
+      cerrados: tickets.filter((t) => (t.estado || "Recibido") === "Cerrado")
+        .length,
+    };
   }, [tickets, todayTickets]);
 
   function exportPdf(mode = "all") {
-    const rowsSource = mode === "today" ? todayTickets : filteredTickets;
-    const title = mode === "today" ? "Tickets del día" : "Reporte de tickets";
+    const source = mode === "today" ? todayTickets : filteredTickets;
+    const title =
+      mode === "today" ? "Tickets recibidos hoy" : "Reporte de tickets";
 
     const doc = new jsPDF();
 
     doc.setFontSize(16);
     doc.text(title, 14, 18);
-
     doc.setFontSize(10);
     doc.text(`Generado: ${new Date().toLocaleString("es-ES")}`, 14, 25);
 
     autoTable(doc, {
       startY: 32,
-      head: [["ID", "Nombre", "Descripción", "Teléfono", "Email", "Fecha", "Estado"]],
-      body: rowsSource.map((ticket) => [
+      head: [
+        [
+          "TKT",
+          "Fecha",
+          "Nombre",
+          "Correo",
+          "Departamento",
+          "Problema",
+          "Detalle",
+          "Estado",
+        ],
+      ],
+      body: source.map((ticket) => [
         ticket.id || "",
+        formatDateTime(ticket.timestamp),
         ticket.nombre || "",
-        truncate(ticket.descripcion || "", 40),
-        ticket.telefono || "",
-        ticket.email || "",
-        formatDate(ticket.fecha),
-        ticket.estado || "Pendiente",
+        ticket.correo || "",
+        ticket.departamento || "",
+        truncate(ticket.problema || "", 28),
+        truncate(ticket.detalle || "", 28),
+        ticket.estado || "Recibido",
       ]),
       styles: {
         fontSize: 8,
@@ -199,7 +201,9 @@ export default function App() {
       },
     });
 
-    doc.save(mode === "today" ? "tickets-del-dia.pdf" : "reporte-tickets.pdf");
+    doc.save(
+      mode === "today" ? "tickets-recibidos-hoy.pdf" : "reporte-tickets.pdf"
+    );
   }
 
   return (
@@ -208,9 +212,11 @@ export default function App() {
         <header className="mb-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h1 className="text-2xl font-bold md:text-3xl">Panel de tickets</h1>
+              <h1 className="text-2xl font-bold md:text-3xl">
+                Panel de tickets
+              </h1>
               <p className="mt-1 text-sm text-slate-600 md:text-base">
-                Muestra los tickets que llegan desde tu formulario en Google Sheets.
+                Tickets recibidos desde tu Google Form.
               </p>
             </div>
 
@@ -240,8 +246,8 @@ export default function App() {
         <section className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
           <StatCard title="Total" value={stats.total} />
           <StatCard title="Hoy" value={stats.hoy} />
-          <StatCard title="Abiertos" value={stats.abiertos} />
           <StatCard title="Recibidos" value={stats.recibidos} />
+          <StatCard title="Abiertos" value={stats.abiertos} />
           <StatCard title="Cerrados" value={stats.cerrados} />
         </section>
 
@@ -250,7 +256,7 @@ export default function App() {
             <div>
               <h2 className="text-lg font-semibold">Filtros</h2>
               <p className="text-sm text-slate-600">
-                Busca tickets y filtra por estado.
+                Busca por ticket, nombre, correo, departamento o problema.
               </p>
             </div>
 
@@ -259,7 +265,7 @@ export default function App() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nombre, correo, descripción o ID"
+                placeholder="Buscar..."
                 className="w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-slate-900"
               />
 
@@ -284,7 +290,7 @@ export default function App() {
             <div>
               <h2 className="text-lg font-semibold">Tickets recibidos hoy</h2>
               <p className="text-sm text-slate-600">
-                Se calculan usando la fecha del ticket.
+                Basado en la columna Marca temporal.
               </p>
             </div>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
@@ -335,7 +341,7 @@ export default function App() {
                     <h3 className="text-lg font-semibold">
                       {ticket.nombre || "Sin nombre"}
                     </h3>
-                    <p className="mt-1 break-all text-sm text-slate-500">
+                    <p className="mt-1 text-sm text-slate-500">
                       Ticket: {ticket.id}
                     </p>
                   </div>
@@ -344,20 +350,24 @@ export default function App() {
 
                 <div className="space-y-2 text-sm text-slate-700">
                   <p>
-                    <span className="font-medium">Descripción:</span>{" "}
-                    {ticket.descripcion || "-"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Teléfono:</span>{" "}
-                    {ticket.telefono || "-"}
-                  </p>
-                  <p>
-                    <span className="font-medium">Email:</span>{" "}
-                    {ticket.email || "-"}
-                  </p>
-                  <p>
                     <span className="font-medium">Fecha:</span>{" "}
-                    {formatDate(ticket.fecha)}
+                    {formatDateTime(ticket.timestamp)}
+                  </p>
+                  <p>
+                    <span className="font-medium">Correo:</span>{" "}
+                    {ticket.correo || "-"}
+                  </p>
+                  <p>
+                    <span className="font-medium">Departamento:</span>{" "}
+                    {ticket.departamento || "-"}
+                  </p>
+                  <p>
+                    <span className="font-medium">Problema:</span>{" "}
+                    {ticket.problema || "-"}
+                  </p>
+                  <p>
+                    <span className="font-medium">Detalle:</span>{" "}
+                    {ticket.detalle || "-"}
                   </p>
                   <p>
                     <span className="font-medium">Notificado:</span>{" "}
@@ -370,7 +380,7 @@ export default function App() {
                     Cambiar estado:
                   </label>
                   <select
-                    value={ticket.estado || "Pendiente"}
+                    value={ticket.estado || "Recibido"}
                     disabled={updatingId === ticket.id}
                     onChange={(e) => handleStatusChange(ticket, e.target.value)}
                     className="rounded-2xl border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-slate-900 disabled:opacity-60"
@@ -404,39 +414,40 @@ function TodayTicketRow({ ticket }) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3 md:flex-row md:items-center md:justify-between">
       <div>
-        <p className="font-medium text-slate-900">{ticket.nombre || "Sin nombre"}</p>
-        <p className="text-sm text-slate-600">{ticket.email || "Sin email"}</p>
+        <p className="font-medium text-slate-900">{ticket.id}</p>
+        <p className="text-sm text-slate-600">
+          {ticket.nombre || "Sin nombre"}
+        </p>
       </div>
       <div className="flex items-center gap-3">
-        <span className="text-sm text-slate-500">{formatDate(ticket.fecha)}</span>
+        <span className="text-sm text-slate-500">
+          {formatDateTime(ticket.timestamp)}
+        </span>
         <Badge estado={ticket.estado} />
       </div>
     </div>
   );
 }
 
-function formatDate(value) {
+function formatDateTime(value) {
   if (!value) return "-";
-  const date = new Date(value);
+
+  const date = new Date(value.replace(" ", "T"));
   if (Number.isNaN(date.getTime())) return String(value);
 
   return new Intl.DateTimeFormat("es-ES", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(date);
-}
-
-function normalizeDateForInput(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().split("T")[0];
 }
 
 function isToday(value) {
   if (!value) return false;
-  const date = new Date(value);
+
+  const date = new Date(value.replace(" ", "T"));
   if (Number.isNaN(date.getTime())) return false;
 
   const today = new Date();
