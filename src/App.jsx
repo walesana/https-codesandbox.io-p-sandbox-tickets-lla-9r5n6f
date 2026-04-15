@@ -3,7 +3,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
 const APPS_SCRIPT_URL =
-  "https://script.google.com/macros/s/AKfycbyoPb7_FOz8yvnVe5tjEuOINoVtZRKUSE4Xvk-16oqwdFHcVk4cv75GbN-eQ-20YNFkKg/exec";
+  "https://script.google.com/macros/s/AKfycbxnzlVbYs5Z72MsjOSolkKcHu3Qp--v_mEEJbrEasbL33NiUBOSyBX4T1e2exaUmEWS7w/exec";
 const STATUS_OPTIONS = ["Recibido", "Abierto", "Cerrado"];
 
 async function apiGetList() {
