@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxM_R36Pj6g5kA7qJbLk_3Ze8AaeXJm3lTf9muKWNVI9WMRYCeSL30DYDNb8tinBQqEFw/exec";
+const APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbyoPb7_FOz8yvnVe5tjEuOINoVtZRKUSE4Xvk-16oqwdFHcVk4cv75GbN-eQ-20YNFkKg/exec";
 const STATUS_OPTIONS = ["Recibido", "Abierto", "Cerrado"];
 
 async function apiGetList() {
@@ -252,9 +253,7 @@ export default function App() {
       }
 
       setTickets((prev) =>
-        prev.map((item) =>
-          item.id === ticket.id ? { ...item, estado } : item
-        )
+        prev.map((item) => (item.id === ticket.id ? { ...item, estado } : item))
       );
 
       setSuccess(`Ticket ${ticket.id} actualizado a ${estado}`);
@@ -324,16 +323,18 @@ export default function App() {
 
     autoTable(doc, {
       startY: 32,
-      head: [[
-        "TKT",
-        "Fecha",
-        "Nombre",
-        "Correo",
-        "Departamento",
-        "Problema",
-        "Detalle",
-        "Estado",
-      ]],
+      head: [
+        [
+          "TKT",
+          "Fecha",
+          "Nombre",
+          "Correo",
+          "Departamento",
+          "Problema",
+          "Detalle",
+          "Estado",
+        ],
+      ],
       body: source.map((ticket) => [
         ticket.id || "",
         formatDateTime(ticket.timestamp),
@@ -418,7 +419,8 @@ export default function App() {
                   fontSize: 15,
                 }}
               >
-                Visualiza tickets del formulario, cambia estados y genera reportes.
+                Visualiza tickets del formulario, cambia estados y genera
+                reportes.
               </p>
             </div>
 
@@ -429,12 +431,18 @@ export default function App() {
                 gap: 10,
               }}
             >
-              <button className="btn-secondary" onClick={() => exportPdf("today")}>
+              <button
+                className="btn-secondary"
+                onClick={() => exportPdf("today")}
+              >
                 <IconPdf />
                 PDF del día
               </button>
 
-              <button className="btn-secondary" onClick={() => exportPdf("all")}>
+              <button
+                className="btn-secondary"
+                onClick={() => exportPdf("all")}
+              >
                 <IconPdf />
                 PDF filtrado
               </button>
@@ -606,7 +614,9 @@ export default function App() {
           </div>
 
           {todayTickets.length === 0 ? (
-            <p style={{ margin: 0, color: "#64748b" }}>No hay tickets del día.</p>
+            <p style={{ margin: 0, color: "#64748b" }}>
+              No hay tickets del día.
+            </p>
           ) : (
             <div
               style={{
@@ -717,12 +727,36 @@ export default function App() {
                     marginBottom: 18,
                   }}
                 >
-                  <InfoRow icon={<IconTime />} label="Fecha" value={formatDateTime(ticket.timestamp)} />
-                  <InfoRow icon={<IconMail />} label="Correo" value={ticket.correo || "-"} />
-                  <InfoRow icon={<IconDept />} label="Departamento" value={ticket.departamento || "-"} />
-                  <InfoRow icon="🧩" label="Problema" value={ticket.problema || "-"} />
-                  <InfoRow icon="📝" label="Detalle" value={ticket.detalle || "-"} />
-                  <InfoRow icon="📬" label="Notificado" value={ticket.notificado || "No"} />
+                  <InfoRow
+                    icon={<IconTime />}
+                    label="Fecha"
+                    value={formatDateTime(ticket.timestamp)}
+                  />
+                  <InfoRow
+                    icon={<IconMail />}
+                    label="Correo"
+                    value={ticket.correo || "-"}
+                  />
+                  <InfoRow
+                    icon={<IconDept />}
+                    label="Departamento"
+                    value={ticket.departamento || "-"}
+                  />
+                  <InfoRow
+                    icon="🧩"
+                    label="Problema"
+                    value={ticket.problema || "-"}
+                  />
+                  <InfoRow
+                    icon="📝"
+                    label="Detalle"
+                    value={ticket.detalle || "-"}
+                  />
+                  <InfoRow
+                    icon="📬"
+                    label="Notificado"
+                    value={ticket.notificado || "No"}
+                  />
                 </div>
 
                 <div
